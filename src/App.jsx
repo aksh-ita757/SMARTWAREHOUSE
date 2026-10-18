@@ -8,8 +8,11 @@ import LogViewer from './components/LogViewer';
 import Alerts from './components/Alerts';
 import { Package, TrendingUp, TrendingDown, Activity } from 'lucide-react';
 
-const API_URL = 'http://localhost:5000';
-const socket = io(API_URL);
+// In production Flask serves this app, so the API lives on the same origin ('').
+// For local development `npm start` proxies /api and /socket.io to Flask (see package.json).
+// Set REACT_APP_API_URL only if the backend is hosted on a different domain.
+const API_URL = process.env.REACT_APP_API_URL || '';
+const socket = io(API_URL || undefined);
 
 function App() {
   const [warehouseStats, setWarehouseStats] = useState({
@@ -96,6 +99,8 @@ function App() {
       socket.off('item_removed');
       socket.off('simulation_started');
       socket.off('simulation_stopped');
+      socket.off('simulation_paused');
+      socket.off('simulation_resumed');
     };
   }, []);
 

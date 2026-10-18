@@ -1,0 +1,14 @@
+# Render Blueprint: one Docker web service serving both the API and the React UI.
+# Deploy: Render dashboard -> New -> Blueprint -> pick this repo.
+services:
+  - type: web
+    name: smartwarehouse
+    runtime: docker
+    plan: free
+    healthCheckPath: /healthz
+    autoDeploy: true
+    envVars:
+      - key: CORS_ORIGINS
+        value: "*"
+      - key: WAREHOUSE_CAPACITY
+        value: "50"

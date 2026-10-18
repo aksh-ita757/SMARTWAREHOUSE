@@ -10,7 +10,9 @@ class TransactionLogger:
         self._init_database()
     
     def _init_database(self):
-        os.makedirs(os.path.dirname(self.db_path), exist_ok=True)
+        db_dir = os.path.dirname(self.db_path)
+        if db_dir:
+            os.makedirs(db_dir, exist_ok=True)
         
         with sqlite3.connect(self.db_path) as conn:
             cursor = conn.cursor()
@@ -82,13 +84,13 @@ class TransactionLogger:
                 with sqlite3.connect(self.db_path) as conn:
                     cursor = conn.cursor()
                     
-                    cursor.execute('SELECT COUNT(*) FROM transactions WHERE action = "ADD"')
+                    cursor.execute("SELECT COUNT(*) FROM transactions WHERE action = 'ADD'")
                     total_added = cursor.fetchone()[0]
-                    
-                    cursor.execute('SELECT COUNT(*) FROM transactions WHERE action = "REMOVE"')
+
+                    cursor.execute("SELECT COUNT(*) FROM transactions WHERE action = 'REMOVE'")
                     total_removed = cursor.fetchone()[0]
-                    
-                    cursor.execute('SELECT category, COUNT(*) as count FROM transactions WHERE action = "ADD" GROUP BY category')
+
+                    cursor.execute("SELECT category, COUNT(*) as count FROM transactions WHERE action = 'ADD' GROUP BY category")
                     category_stats = dict(cursor.fetchall())
                     
                     return {

@@ -37,4 +37,12 @@ html, body {
 }
 
 /* 🔑 Keyframes (in sync with Tailwind config) */
-@keyframes fade
+@keyframes fadeIn {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+@keyframes slideIn {
+  from { transform: translateY(-10px); opacity: 0; }
+  to { transform: translateY(0); opacity: 1; }
+}

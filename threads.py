@@ -1,7 +1,23 @@
+import os
 import threading
 import time
 import random
 from datetime import datetime
+
+# Limits protect a publicly hosted instance from being flooded with threads.
+MAX_PRODUCERS = int(os.environ.get('MAX_PRODUCERS', '10'))
+MAX_CONSUMERS = int(os.environ.get('MAX_CONSUMERS', '10'))
+MIN_RATE = 0.5
+MAX_RATE = 30
+
+
+def clamp_rate(value, default):
+    """Seconds between operations, kept within [MIN_RATE, MAX_RATE]."""
+    try:
+        return min(max(float(value), MIN_RATE), MAX_RATE)
+    except (TypeError, ValueError):
+        return default
+
 
 class ProducerThread(threading.Thread):
     def __init__(self, thread_id, warehouse, sync, logger, socketio, rate=2):
@@ -139,48 +155,59 @@ class ThreadManager:
         self.consumers = []
         self.producer_counter = 1
         self.consumer_counter = 1
-    
+        self.lock = threading.Lock()
+
     def add_producer(self, rate=2):
-        producer = ProducerThread(
-            self.producer_counter,
-            self.warehouse,
-            self.sync,
-            self.logger,
-            self.socketio,
-            rate
-        )
-        self.producers.append(producer)
-        producer.start()
-        self.producer_counter += 1
-        return producer.thread_id
-    
+        """Start a producer. Returns its id, or None if the limit is reached."""
+        with self.lock:
+            if len(self.producers) >= MAX_PRODUCERS:
+                return None
+            producer = ProducerThread(
+                self.producer_counter,
+                self.warehouse,
+                self.sync,
+                self.logger,
+                self.socketio,
+                rate
+            )
+            self.producers.append(producer)
+            producer.start()
+            self.producer_counter += 1
+            return producer.thread_id
+
     def add_consumer(self, rate=3):
-        consumer = ConsumerThread(
-            self.consumer_counter,
-            self.warehouse,
-            self.sync,
-            self.logger,
-            self.socketio,
-            rate
-        )
-        self.consumers.append(consumer)
-        consumer.start()
-        self.consumer_counter += 1
-        return consumer.thread_id
-    
+        """Start a consumer. Returns its id, or None if the limit is reached."""
+        with self.lock:
+            if len(self.consumers) >= MAX_CONSUMERS:
+                return None
+            consumer = ConsumerThread(
+                self.consumer_counter,
+                self.warehouse,
+                self.sync,
+                self.logger,
+                self.socketio,
+                rate
+            )
+            self.consumers.append(consumer)
+            consumer.start()
+            self.consumer_counter += 1
+            return consumer.thread_id
+
     def remove_producer(self):
-        if self.producers:
-            producer = self.producers.pop()
-            producer.stop()
-            return True
-        return False
-    
+        with self.lock:
+            if self.producers:
+                producer = self.producers.pop()
+                producer.stop()
+                return True
+            return False
+
     def remove_consumer(self):
-        if self.consumers:
-            consumer = self.consumers.pop()
-            consumer.stop()
-            return True
-        return False
+        with self.lock:
+            if self.consumers:
+                consumer = self.consumers.pop()
+                consumer.stop()
+                return True
+            return False
     
     def pause_all(self):
         for producer in self.producers:
@@ -203,10 +230,14 @@ class ThreadManager:
             consumer.set_rate(rate)
     
     def stop_all(self):
-        for producer in self.producers:
-            producer.stop()
-        for consumer in self.consumers:
-            consumer.stop()
+        with self.lock:
+            for producer in self.producers:
+                producer.stop()
+            for consumer in self.consumers:
+                consumer.stop()
+            # Forget stopped threads so a later start doesn't double-count them.
+            self.producers = []
+            self.consumers = []
     
     def get_status(self):
         return {

@@ -1,0 +1,13 @@
+.git
+.gitignore
+node_modules
+build
+logs
+__pycache__
+*.pyc
+*.db
+.env
+.env.*
+.venv
+venv
+README.md
